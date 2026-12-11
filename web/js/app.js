@@ -41,6 +41,7 @@ const DEFAULTS = {
   theme: "dark", // dark | light | auto (the system's)
   prompterKey: "", // the bridge key from the Suggeritore's link (?view=prompter in another app or device)
   lastSpeed: null, // what the transcription ran on last time, and how fast (Settings → Transcription)
+  tabTitle: "", // the name in the browser tab, e.g. "IT Service" ("": the usual one)
 };
 const CLAUDE_NEW_CHAT = "https://claude.ai/new";
 
@@ -94,7 +95,7 @@ systemDark.addEventListener?.("change", applyTheme);
 
 function applyTranslations() {
   document.documentElement.lang = settings.uiLanguage;
-  document.title = t(PROMPTER ? "prompter_title" : "app_title");
+  document.title = appName();
   document.querySelectorAll("[data-t]").forEach((el) => {
     el.textContent = t(el.dataset.t);
   });
@@ -738,9 +739,15 @@ function markFresh(on) {
   setBadge(document.hidden || Boolean(pipWindow && !pipWindow.document.hasFocus()));
 }
 
+/** The name in the browser tab: the one chosen in Settings (e.g. "IT Service"), or the usual one. */
+function appName() {
+  return String(settings.tabTitle || "").trim() || t(PROMPTER ? "prompter_title" : "app_title");
+}
+
 function setBadge(on) {
-  const name = t(PROMPTER ? "prompter_title" : "app_title");
-  const title = on ? `${t("title_new")} · ${name}` : name;
+  const name = appName();
+  // A name of one's own says nothing about calls: new suggestions add only a dot.
+  const title = on ? (String(settings.tabTitle || "").trim() ? `● ${name}` : `${t("title_new")} · ${name}`) : name;
   document.title = title;
   if (pipWindow) pipWindow.document.title = title;
 }
@@ -808,7 +815,7 @@ async function openPip() {
       pipWindow.document.head.append(link);
     }
   }
-  pipWindow.document.title = t("app_title");
+  pipWindow.document.title = appName();
   pipWindow.document.body.classList.add("pip");
   renderPrompterNote();
   applyTheme();
@@ -1283,6 +1290,8 @@ async function renderTranscriptionDiag() {
 
 function renderSettings() {
   $("ui-theme").value = settings.theme;
+  $("tab-title").value = settings.tabTitle || "";
+  $("tab-title").placeholder = t("app_title");
   $("whisper-model").value = settings.whisperModel;
   renderTranscriptionDiag();
   renderManualModel();
@@ -1404,6 +1413,12 @@ function wire() {
     $("claude-url-status").textContent = t("settings_saved");
   });
   $("whisper-model").addEventListener("change", () => renderManualModel());
+  // The tab's name changes at once.
+  $("tab-title").addEventListener("change", (e) => {
+    settings = { ...settings, tabTitle: e.target.value.trim().slice(0, 60) };
+    saveSettings();
+    setBadge(false);
+  });
   // The appearance changes at once, as in the system's settings.
   $("ui-theme").addEventListener("change", (e) => {
     settings = { ...settings, theme: e.target.value };
