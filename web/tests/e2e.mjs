@@ -655,6 +655,14 @@ await step("settings: speech model loaded by hand, Claude chat link, appearance,
     return [enc && enc.headers.get("content-length"), dec && (await dec.arrayBuffer()).byteLength, config && (await config.json()).model_type];
   });
   assert.deepEqual(cached, ["1100002", 1100002, "whisper"]);
+  // The tab's own name ("IT Service" instead of the app's), at once and after a reload, before the app's scripts run.
+  await page.fill("#tab-title", "IT Service");
+  await page.dispatchEvent("#tab-title", "change");
+  assert.equal(await page.title(), "IT Service");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  assert.equal(await page.title(), "IT Service");
+  await page.click('[data-tab="settings"]');
+  assert.equal(await page.inputValue("#tab-title"), "IT Service");
   await page.fill("#claude-url", "https://example.com/chat");
   await page.click("#settings-save");
   assert.match(await page.textContent("#settings-status"), /claude\.ai/);
