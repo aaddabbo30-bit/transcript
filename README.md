@@ -186,6 +186,7 @@ Why not run the whole thing inside Claude? A page on claude.ai can't use the mic
 ### Privacy and limits
 
 - **Audio:** transcribed inside your browser with Whisper (Transformers.js). It never leaves your computer.
+- **The call's own audio is never touched.** The page only listens: it plays nothing, and it opens the microphone without automatic gain control, because on Windows Chrome and Edge do that by changing the system microphone volume, the one Teams sends. Echo cancellation and noise suppression apply only to the page's own copy, and a shared tab keeps playing for you. The transcription runs on the GPU when it can and leaves the processor's thread count at its default, so Teams keeps the CPU it needs for the call.
 - **Transcript:** it goes to your own bridge on Cloudflare, and Claude reads it from there. The bridge keeps calls for 48 hours at most, and only the last 10, plus the latest suggestions Claude sent and the briefing of the call. **Delete the calls from the bridge** (Settings) removes them at once. The app's **History** keeps them in that browser only.
 - **The connector address is a secret:** whoever has it can read your calls. The Suggeritore's link holds the same key. Keep them private; **Change secret address** makes a new one (connect the Suggeritore again after that).
 - **Company networks:** some block `workers.dev`. The live panel then shows *Bridge to Claude unreachable*; use *Ask Claude* meanwhile.

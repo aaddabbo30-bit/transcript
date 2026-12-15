@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { MIC_AUDIO, SHARED_AUDIO } from "../js/audio.js";
+
 import { Bridge, BridgeError, BridgeSync, cleanBridgeUrl, newBridgeKey, sameOriginBridge } from "../js/bridge.js";
 import { chatAskPrompt, chatConnectorPrompt, chatSummaryPrompt, chatTranscript, projectInstructions } from "../js/prompts.js";
 import { followRequest } from "../../bridge/src/worker.js";
@@ -142,6 +144,17 @@ test("demo session: the transcript plays back, Stop ends the call with it", asyn
   assert.equal(result.transcript.length, lines.length);
   assert.deepEqual(Object.keys(result).sort(), ["durationS", "id", "startedAt", "transcript"]);
   assert.equal(await s.stop(), result); // a second Stop changes nothing
+});
+
+test("the call's own audio is never touched: no automatic gain on the microphone, the shared tab keeps playing", () => {
+  // Automatic gain makes Chrome/Edge change the system microphone volume on Windows: the one Teams sends.
+  assert.equal(MIC_AUDIO.autoGainControl, false);
+  // Echo cancellation and noise suppression act only on the page's own copy of the microphone.
+  assert.equal(MIC_AUDIO.echoCancellation, true);
+  assert.equal(MIC_AUDIO.noiseSuppression, true);
+  // The shared audio is taken as it is, and a shared tab keeps playing for the user.
+  assert.deepEqual({ ...SHARED_AUDIO }, { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false });
+  assert.ok(Object.isFrozen(MIC_AUDIO) && Object.isFrozen(SHARED_AUDIO));
 });
 
 test("the transcription skips the backlog to stay live when the computer can't keep up", () => {

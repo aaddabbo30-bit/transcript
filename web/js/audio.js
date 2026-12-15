@@ -10,6 +10,22 @@ export class CaptureError extends Error {
   }
 }
 
+// The call's own audio must never get worse because of this page. The page only
+// listens: it never plays anything, and it asks the browser not to change
+// anything other apps share.
+// - Microphone: no automatic gain control. On Windows, Chrome and Edge adjust
+//   the system microphone volume to do it, and that volume is the one Teams
+//   sends: the user's voice in the call would get louder or quieter. Echo
+//   cancellation and noise suppression act only on the page's own copy.
+// - Shared audio: taken as it is, and the shared tab keeps playing for the user.
+export const MIC_AUDIO = Object.freeze({ echoCancellation: true, noiseSuppression: true, autoGainControl: false });
+export const SHARED_AUDIO = Object.freeze({
+  echoCancellation: false,
+  noiseSuppression: false,
+  autoGainControl: false,
+  suppressLocalAudioPlayback: false,
+});
+
 export function captureSupported() {
   return Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.AudioWorkletNode);
 }
@@ -36,7 +52,7 @@ export class BrowserAudioCapture {
       try {
         shared = await navigator.mediaDevices.getDisplayMedia({
           video: true, // required by browsers; the video is never used
-          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+          audio: { ...SHARED_AUDIO },
           systemAudio: "include",
           selfBrowserSurface: "exclude",
           surfaceSwitching: "include",
@@ -56,9 +72,7 @@ export class BrowserAudioCapture {
     if (this.wantMic) {
       try {
         // Echo cancellation also removes most of the call audio the microphone hears from the speakers.
-        mic = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        });
+        mic = await navigator.mediaDevices.getUserMedia({ audio: { ...MIC_AUDIO } });
       } catch (err) {
         if (!shared) throw new CaptureError("mic_denied", String(err && err.message));
         this.onWarning("mic_denied");
